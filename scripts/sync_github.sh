@@ -13,14 +13,14 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 BRANCH="${1:-main}"
-REPO="${2:-wmqc97/MAML-Theme-Reference}"
+REPO="${2:-wmqc97/maml-backscreen-theme-skill}"
 TOKEN="${GH_TOKEN:-$(cat /storage/emulated/0/MiRoot/.github_token 2>/dev/null)}"
 
 [ -z "$TOKEN" ] && { echo "ERROR: 无 token。设 GH_TOKEN 或写入 /storage/emulated/0/MiRoot/.github_token"; exit 1; }
 [ -d "$ROOT/references" ] || { echo "ERROR: 找不到 references/，脚本须放在 <skill>/scripts/ 下"; exit 1; }
 
 API="https://api.github.com/repos/$REPO/contents"
-REMOTE_BASE="skills/maml-backscreen-theme"    # 远端存放前缀
+REMOTE_BASE=""    # 远端存放前缀（本仓文件在根目录，无需前缀）
 
 enc() { printf '%s' "$1" | od -An -v -tx1 | tr -d ' \n' | sed 's/\(..\)/%\1/g'; }
 norm() { tr -d '\n\r' ; }
@@ -37,7 +37,7 @@ echo
 
 while read -r f; do
   rel="${f#$ROOT/}"
-  api_path="$REMOTE_BASE/$rel"
+  api_path="${REMOTE_BASE:+$REMOTE_BASE/}$rel"
   url="$API/$(enc "$api_path")"
   resp=$(curl -s -H "Authorization: token $TOKEN" "$url")
   sha=$(printf '%s' "$resp" | grep -oE '"sha": *"[a-f0-9]{40}"' | head -1 | cut -d'"' -f4)
