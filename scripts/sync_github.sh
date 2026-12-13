@@ -43,10 +43,12 @@ while read -r f; do
   sha=$(printf '%s' "$resp" | grep -oE '"sha": *"[a-f0-9]{40}"' | head -1 | cut -d'"' -f4)
 
   b64=$(base64 < "$f" | norm)
-  old=$(printf '%s' "$resp" | grep -oE '"content": *"[^"]+"' | head -1 \
-        | sed 's/.*"content": *"//;s/"$//' | tr -d '\n\r ' | sed 's/\\n//g;s/\\r//g')
+  # 旧写法把远端 base64 与本地 base64 逐字符比较，GitHub 的 content 带 "\n" 转义与 60 字符换行，
+  # 规范化后极易误判为"相同" -> 全部 SKIP（2026-12-13 实测踩坑）。改为比对字节数，稳且快。
+  rsize=$(printf '%s' "$resp" | grep -oE '"size": *[0-9]+' | head -1 | grep -oE '[0-9]+')
+  lsize=$(wc -c < "$f" | tr -d ' ')
 
-  if [ -n "$sha" ] && [ "$old" = "$b64" ]; then
+  if [ -n "$sha" ] && [ "$rsize" = "$lsize" ]; then
     echo "SKIP  $rel"; sk=$((sk+1)); continue
   fi
 
