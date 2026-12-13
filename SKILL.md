@@ -197,7 +197,7 @@ stat -c '%y %s' /data/system/theme_magic/maml_web_temp/*.html
 | 控件 | 渲染 | 落盘 | 多个 | 结论 |
 |---|:--:|:--:|:--:|---|
 | `<CustomColor>` | ✅ 色块+彩虹取色 | `customColorSaveConfig`（单对象） | ❌ 只存最后操作的 | **唯一真取色器，一个主题只能 1 个** |
-| `<MultiImageSelect>` | ✅ 图片选择器 | `multiImageConfig`（按名字 map） | ✅ | **色卡选色，最直观，可多个** ⭐ |
+| `<MultiImageSelect>` | ✅ 图片选择器 | `multiImageConfig`（按名字 map） | ✅ | **色卡选色，最直观，可多个** ⭐（色卡图 100×100 满铺，`height="100" width="100"`） |
 | `<SeekBar uiType="2">` / `<FontSize>` | ✅ 滑条/档位 | `seekBarSaveConfig` / `textSizeConfig` | ✅ | 档位 → 颜色 |
 | `<Align>` | ✅ | `alignStyleConfig` | ✅ | 0~5 六档 → 6 套配色 |
 | `<OnOff>` | ✅ 开关 | `onOffConfig` | ✅ | 一套配色一个开关 |
@@ -212,6 +212,8 @@ stat -c '%y %s' /data/system/theme_magic/maml_web_temp/*.html
 2. **每个取色元素垫一层写死的默认色**：脏值（空 / `custom` 占位 / 缺 `#`）会让 `fillColor` 非法 → **整块不绘制**；兜底层 + 取色层同位置叠加即可。
 3. **颜色变量直绑，别套 Var 兜底表达式**：`<Var expression="ifelse(strIsEmpty(@cfg),…)"/>` 只在初始化算一次，之后设置里改色不重算（"改了没反应"）。档位映射 `ifelse(#level==…)` 是例外。
 4. **别用 `<Color>` / `<ColorGroup>` / `<Spinner>` 调色**：`<Color>` 只是 UI 半成品、不落盘；另两个背屏不渲染。
+
+5. **色卡（MultiImageSelect）三要素**：① 素材尺寸 = `width/height`（实测 **100×100 最优**，官方八档只是示例，自定义尺寸同样生效）；② **满铺**——色卡图不要画描边/内边距/圆角，系统自己给格子加圆角，图里再画会显得"没铺满"；③ **色相拉开**——深蓝/纯黑/石墨放一排会被当成重复色，改成一深蓝+一靛紫+一酒红+一墨绿+一浅雾白。色卡可跨主题复用（整套拷 `swatch/`）。
 
 **排障口诀**：颜色不生效 → 先看 `Load OneConfig(...)` 有没有值；没值 = 权限/标签/路径问题（实例目录必须 777，手写 editConfig 还要 `chcon u:object_r:theme_data_file:s0:c512,c768`），**不是 manifest 语法问题**。
 
