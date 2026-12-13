@@ -217,29 +217,39 @@ stat -c '%y %s' /data/system/theme_magic/maml_web_temp/*.html
 
 **排障口诀**：颜色不生效 → 先看 `Load OneConfig(...)` 有没有值；没值 = 权限/标签/路径问题（实例目录必须 777，手写 editConfig 还要 `chcon u:object_r:theme_data_file:s0:c512,c768`），**不是 manifest 语法问题**。
 
-## 🚨 铁律 6：主题显示名必须带版本号（每次测试打包都要改）
+## 🚨 铁律 6：版本号 5 处必须同步（漏一处就分不清新旧）
 
-> 系统背屏主题列表里**只显示 `description.xml` 的 `<title>`**。测试期同一主题会装出很多个实例，
-> 名字完全一样就分不清哪个是最新版本——应用完还要去翻文件时间戳。
+> 系统背屏主题列表**只读 `description.xml` 的 `<title>`**；测试期同一主题会装出很多实例，
+> 名字一样就没法判断哪个是最新版本。**每次测试打包前，把下面 5 处一起改。**
 
-- `<title>` 一律写 **「主题名 vX.Y」**，与 `<version>` **保持一致**
-- 多语言字段 `<titles><title locale="zh_CN">` 必须同步改，否则某些列表仍显示旧名
-- 成品文件名同样带版本：`主题名_vX.Y.zip`
-- **每次测试打包前先改这两处**，再打包安装
+| # | 位置 | 字段 | 改后示例 | 漏改后果 |
+|---|---|---|---|---|
+| 1 | `description.xml` | `<version>` | `2.5` | 主题信息里的版本停留在旧值 |
+| 2 | `description.xml` | `<title>` | `智窗mini v2.5` | **系统列表仍显示旧名，分不清新旧** |
+| 3 | `description.xml` | `<titles><title locale="zh_CN">` | `智窗mini v2.5` | 部分语言环境仍显示旧名 |
+| 4 | `manifest.xml` | 圆内/角标写死的版本文字 | `textExp="'v2.5'"` | 预览里的版本与实际包不符 |
+| 5 | 输出文件名 | — | `智窗mini_v2.5.zip` | 新旧包同名互相覆盖，找不到对应版本 |
+| 条件项 | `var_config.xml` | `versionText` 的 `<item>` | `v2.5` | **仅当主题开了"版本号"配置项时才需要**；没开就别加 |
 
-```xml
-<version><![CDATA[1.8]]></version>
-<title><![CDATA[智窗mini v1.8]]></title>
-<titles><title locale="zh_CN"><![CDATA[智窗mini v1.8]]></title></titles>
+### 一键改完（推荐）
+
+```bash
+# scripts/bump_version.sh <主题目录> <新版本号>
+/data/.../skills/maml-backscreen-theme/scripts/bump_version.sh 智窗mini 2.6
+# 输出：已更新到 v2.6 / 建议文件名: 智窗mini_v2.6.zip / 复核列表
 ```
 
-验证（装完直接读运行时登记表，不靠肉眼）：
+脚本只改 XML 内容，`/sdcard` 上 `sed -i` 会因 FUSE 限制失败，所以它走「临时文件 + `cat >` 覆盖」的方式。
+
+### 打包后验证（别靠肉眼翻列表）
 
 ```bash
 cp /data/system/theme_magic/users/0/rearScreen/runtime.json /sdcard/临时/rt.json
-grep -o '"resName":"{[^}]*}"' /sdcard/临时/rt.json | head -1
-# 期望看到 "智窗mini v1.8" 这样的带版本名
+grep -o '智窗mini v[0-9.]*' /sdcard/临时/rt.json | head -2
+# 期望两行都是新版本号
 ```
+
+`resName` 带版本号，说明系统列表读到的就是这一版。
 
 ## 工作流程
 

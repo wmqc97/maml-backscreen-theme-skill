@@ -179,34 +179,22 @@ var_config.xml ← 仅保留 OnOff/Spinner 等变量，不写元数据
 
 ---
 
-## 九、主题显示名必须带版本号（测试期硬性要求）
+## 九、主题显示名必须带版本号（版本同步清单）
 
-系统背屏主题列表里只显示 `description.xml` 的 `<title>`。测试期同一个主题会装出很多个实例，
-如果名字都一样，应用后根本分不清哪个是最新版本。
+系统背屏主题列表只读 `description.xml` 的 `<title>`。测试期同主题会装出多个实例，
+名字一样就无法判断新旧。**完整清单与一键脚本见 SKILL.md 铁律 6**，这里只放速查：
 
-**规则**
-
-| 字段 | 写法 | 说明 |
-|---|---|---|
-| `<version>` | `1.8` | 主题版本号 |
-| `<title>` | `智窗mini v1.8` | **必须带版本号，与 version 一致** |
-| `<titles><title locale="zh_CN">` | `智窗mini v1.8` | 多语言字段同步改，漏改会显示旧名 |
-| 文件名 | `智窗mini_v1.8.zip` | 成品名同样带版本 |
-
-```xml
-<version><![CDATA[1.8]]></version>
-<title><![CDATA[智窗mini v1.8]]></title>
-<titles><title locale="zh_CN"><![CDATA[智窗mini v1.8]]></title></titles>
-```
-
-**每次测试打包前先改这三处（version / title / 文件名），再打包安装。**
-
-**验证方法**（装完读运行时登记表，比肉眼看系统列表可靠）：
+| # | 位置 | 字段 | 示例 |
+|---|---|---|---|
+| 1 | `description.xml` | `<version>` | `2.5` |
+| 2 | `description.xml` | `<title>` | `智窗mini v2.5` |
+| 3 | `description.xml` | `<titles><title locale="zh_CN">` | `智窗mini v2.5` |
+| 4 | `manifest.xml` | 写死的版本文字 | `textExp="'v2.5'"` |
+| 5 | 输出文件名 | — | `智窗mini_v2.5.zip` |
+| 条件 | `var_config.xml` | `versionText` 的 `<item>` | 仅当开了版本配置项才需要 |
 
 ```bash
-cp /data/system/theme_magic/users/0/rearScreen/runtime.json /sdcard/临时/rt.json
-grep -o '"resName":"{[^}]*}"' /sdcard/临时/rt.json | head -1
-# 期望："resName":"{\"zh_CN\":\"智窗mini v1.8\",...}"
+scripts/bump_version.sh 智窗mini 2.6      # 一次改完并复核
 ```
 
-`resName` 里带版本号，说明系统主题列表读到的就是这一版。
+验证：装完读 `runtime.json` 的 `resName`，应带新版本号。
