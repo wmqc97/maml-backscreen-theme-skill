@@ -148,3 +148,30 @@
 5. 刷新门控：AOD 下跳过数据刷新节省 CPU
 6. 传感器：AOD 下 turnOff 避免无意义计算
 ```
+
+---
+
+## 附：仿机身外观主题的 AOD 处理（2026-12-13 实测）
+
+做了「左侧摄像头/补光灯/传感器」贴图的主题，AOD 建议这样分层：
+
+```xml
+<!-- 亮屏背景 -->
+<Rectangle fillColor="@bgV" visibility="ifelse(#aod,0,1)"/>
+<!-- AOD 纯黑底 -->
+<Rectangle fillColor="#FF000000" visibility="#aod"/>
+
+<!-- 硬件贴图：AOD 隐藏 -->
+<Image src="assets/camera_lens.png"  visibility="ifelse(#aod,0,1)" .../>
+<Image src="assets/flash.png"        visibility="ifelse(#aod,0,1)" .../>
+<Image src="assets/sensor_module.png" visibility="ifelse(#aod,0,1)" .../>
+
+<!-- AOD 只留时间 + 日期圆球，最后叠一层整屏压暗 -->
+<Rectangle fillColor="#000000" alpha="ifelse(#aod,140,0)"/>
+```
+
+要点：
+- **AOD 只保留时间与日期**，硬件贴图用 `visibility` 关掉（`alpha=0` 不够，仍占层）
+- 压暗层放最上层，保证时间/日期整体偏暗、不刺眼
+- 若某块贴图必须保持亮度（例如想让镜头在息屏仍可见），把它挪到压暗层**之后**
+- 进入 AOD 时顺手 `VariableCommand` 把翻页状态复位，避免息屏停在日历页
