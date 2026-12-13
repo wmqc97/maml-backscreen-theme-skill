@@ -176,3 +176,37 @@ var_config.xml ← 仅保留 OnOff/Spinner 等变量，不写元数据
 ```
 
 作者/群号常量：`唯梦倾城`、Q群 `2159063054`。创建任何主题自动填充（description.xml 的 author/designer 同步写唯梦倾城）。
+
+---
+
+## 九、主题显示名必须带版本号（测试期硬性要求）
+
+系统背屏主题列表里只显示 `description.xml` 的 `<title>`。测试期同一个主题会装出很多个实例，
+如果名字都一样，应用后根本分不清哪个是最新版本。
+
+**规则**
+
+| 字段 | 写法 | 说明 |
+|---|---|---|
+| `<version>` | `1.8` | 主题版本号 |
+| `<title>` | `智窗mini v1.8` | **必须带版本号，与 version 一致** |
+| `<titles><title locale="zh_CN">` | `智窗mini v1.8` | 多语言字段同步改，漏改会显示旧名 |
+| 文件名 | `智窗mini_v1.8.zip` | 成品名同样带版本 |
+
+```xml
+<version><![CDATA[1.8]]></version>
+<title><![CDATA[智窗mini v1.8]]></title>
+<titles><title locale="zh_CN"><![CDATA[智窗mini v1.8]]></title></titles>
+```
+
+**每次测试打包前先改这三处（version / title / 文件名），再打包安装。**
+
+**验证方法**（装完读运行时登记表，比肉眼看系统列表可靠）：
+
+```bash
+cp /data/system/theme_magic/users/0/rearScreen/runtime.json /sdcard/临时/rt.json
+grep -o '"resName":"{[^}]*}"' /sdcard/临时/rt.json | head -1
+# 期望："resName":"{\"zh_CN\":\"智窗mini v1.8\",...}"
+```
+
+`resName` 里带版本号，说明系统主题列表读到的就是这一版。
