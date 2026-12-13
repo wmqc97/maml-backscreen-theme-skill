@@ -188,6 +188,33 @@ stat -c '%y %s' /data/system/theme_magic/maml_web_temp/*.html
 ```
 
 
+
+## 🚨 铁律 5：颜色自定义只有 1 个真取色器，其余必须走「色卡 / 档位 / 输入框」（2026-12-13 真机实测）
+
+> 逐项点选 + 读 `editConfig` + 读引擎 `Load OneConfig` + 读渲染快照四方交叉验证，详见
+> [24 号 · 颜色自定义全方案](references/配置规范/24-颜色自定义全方案.md)
+
+| 控件 | 渲染 | 落盘 | 多个 | 结论 |
+|---|:--:|:--:|:--:|---|
+| `<CustomColor>` | ✅ 色块+彩虹取色 | `customColorSaveConfig`（单对象） | ❌ 只存最后操作的 | **唯一真取色器，一个主题只能 1 个** |
+| `<MultiImageSelect>` | ✅ 图片选择器 | `multiImageConfig`（按名字 map） | ✅ | **色卡选色，最直观，可多个** ⭐ |
+| `<SeekBar uiType="2">` / `<FontSize>` | ✅ 滑条/档位 | `seekBarSaveConfig` / `textSizeConfig` | ✅ | 档位 → 颜色 |
+| `<Align>` | ✅ | `alignStyleConfig` | ✅ | 0~5 六档 → 6 套配色 |
+| `<OnOff>` | ✅ 开关 | `onOffConfig` | ✅ | 一套配色一个开关 |
+| `<Text>` | ✅ 输入框 | `textConfig` | ✅ | 精确填 `#RRGGBB` |
+| `<Color>` | ✅ 能渲染取色器 | ❌ `colorConfig` 恒 null | — | **半成品，禁用** |
+| `<ColorGroup>` / `<Spinner>` | ❌ 不渲染 | — | — | 不可用 |
+| `<ImageSelect>` | ⚠️ 非选择器 | `imageConfig` | ✅ | 是"整图替换"，别当色卡 |
+
+**四条硬规矩**
+
+1. **取色器只能 1 个**：放多个 `<CustomColor>`，UI 会出多个色板，但只有**最后点的那一个**进 `editConfig`，其它回落 item[0]。要多个可视化选色 → 用 `<MultiImageSelect>` 色卡（纯色 PNG 当缩略图 + `#变量[下标]` 映射）。
+2. **每个取色元素垫一层写死的默认色**：脏值（空 / `custom` 占位 / 缺 `#`）会让 `fillColor` 非法 → **整块不绘制**；兜底层 + 取色层同位置叠加即可。
+3. **颜色变量直绑，别套 Var 兜底表达式**：`<Var expression="ifelse(strIsEmpty(@cfg),…)"/>` 只在初始化算一次，之后设置里改色不重算（"改了没反应"）。档位映射 `ifelse(#level==…)` 是例外。
+4. **别用 `<Color>` / `<ColorGroup>` / `<Spinner>` 调色**：`<Color>` 只是 UI 半成品、不落盘；另两个背屏不渲染。
+
+**排障口诀**：颜色不生效 → 先看 `Load OneConfig(...)` 有没有值；没值 = 权限/标签/路径问题（实例目录必须 777，手写 editConfig 还要 `chcon u:object_r:theme_data_file:s0:c512,c768`），**不是 manifest 语法问题**。
+
 ## 工作流程
 
 1. **定位文档**：读 [references/00-索引.md](references/00-索引.md)（关键词 → 文件映射），按需只读 1~3 篇。
@@ -260,6 +287,39 @@ window.maml.doAction('launch_app');             // 触发 WebView 元素内 <Tri
 
 ⚠️ `doAction` 只触发 **WebView 元素内部** 的 `<Triggers>`，**不是** `<ExternalCommands>`。
 
+
+### 手势（背屏主题：只做这三条边）
+
+| 区域 | 可用 | 禁止（系统占用） |
+|---|---|---|
+| 底部边缘 | 左滑 / 右滑 | 上滑=应用卡列表 |
+| 右侧边缘 | 下滑 / 左滑 | 上滑=应用卡列表 |
+| 顶部边缘 | 左滑 / 右滑 | 下拉=小卡片 |
+
+```xml
+<Layer name="gesture_bottom" visibility="ifelse(#miroot_gesture_disable,0,1)" layerType="top">
+  <Function name="emit_s2"><WebViewCommand target="wv" command="runjs" params="'__gesture(2)'"/></Function>
+  <Button x="0" y="(#view_height - (80 * (#view_height / 572)))" w="#view_width"
+          h="(80 * (#view_height / 572))" interceptTouch="true">
+    <Normal>
+    </Normal>
+    <Pressed>
+    </Pressed>
+    <Triggers>
+      <Trigger action="up,cancel">
+        <IfCommand ifCondition="((#touch_begin_x - #touch_x) }= (0.07 * #view_width)) ** ((#touch_begin_x - #touch_x) }= (abs(#touch_begin_y - #touch_y) + (24 * (#view_height / 572))))">
+          <Consequent><FunctionCommand target="emit_s2"/></Consequent>
+        </IfCommand>
+      </Trigger>
+    </Triggers>
+  </Button>
+</Layer>
+```
+
+**四个必记**：Button 必须有 `<Normal>``<Pressed>`（否则收不到触摸）；Trigger 用 `up,cancel`；运算符是 `}=` 不是 `>=`；阈值按 `#view_height / 572` 缩放。
+
+**连续缩放**（MAML 只有抬手事件，做不了丝滑）→ HTML 专用热区 div + `touch-action:none` + `setPointerCapture`，位移换算 `window.ORBIT.zoom(Math.exp(dx*0.006))`。详见 [23 号](references/实战技巧/23-背屏手势实现-注入层与边缘缩放.md)。
+
 ### 媒体信息与歌词（易错，详见 [20 号](references/实战技巧/20-媒体信息与歌词.md)）
 
 ```xml
@@ -329,6 +389,7 @@ ls -la /proc/$(pidof com.xiaomi.subscreencenter)/fd | grep rearscreen_third
 ## 参考文档
 
 - **[references/00-索引.md](references/00-索引.md)** — 关键词 → 文件映射，**优先读这个定位**
+- **[references/配置规范/24-颜色自定义全方案.md](references/配置规范/24-颜色自定义全方案.md)** — **颜色自定义全方案**：唯一取色器 + 色卡/档位/输入框三套可行方案、9 种控件实测矩阵、7 个坑、实例目录权限排障
 - [references/实战技巧/14-背屏Web主题-AI创作规范.md](references/实战技巧/14-背屏Web主题-AI创作规范.md) — 总纲：创建/修改前必读
 - [references/实战技巧/15-精华速览与黄金标准.md](references/实战技巧/15-精华速览与黄金标准.md) — 一页纸黄金 10 条
 - [references/实战技巧/13-HTML背屏主题完整示例-星舰矩阵时钟.md](references/实战技巧/13-HTML背屏主题完整示例-星舰矩阵时钟.md) — 完整可抄模板
